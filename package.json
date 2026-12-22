@@ -1,6 +1,6 @@
 {
   "name": "@easy66666666/dsh-easy-brand",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "description": "Easy 品牌与界面定制插件：统一品牌可见面，设置页逐项开关与自动化任务空态推荐区定制（仅管理员）",
   "type": "module",
   "main": "index.js",

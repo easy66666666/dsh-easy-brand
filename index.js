@@ -17,18 +17,6 @@ import { load, save, normalize, TOGGLE_KEYS, TOGGLE_LABELS, CARD_LIMITS } from '
 export const name = 'dsh-easy-brand'
 export const inject = ['webServer']
 
-// 软探测身份服务：按契约形状校验（有 rbac.userFrom 才算命中），
-// 解析失败=null=不执法（单机自用口径）。
-const rbacProbe = (async () => {
-  for (const n of ['@easy66666666/dsh-easy-account']) {
-    try {
-      const m = await import(n)
-      if (m && m.rbac && typeof m.rbac.userFrom === 'function') return m.rbac
-    } catch {}
-  }
-  return null
-})()
-
 // Easy 品牌标（favicon 用，静态资产允许固定色；内置媒体查询跟随系统深浅色）。
 export const FAVICON_SVG =
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
@@ -125,8 +113,9 @@ export function apply(ctx) {
       try {
         const path = new URL(req.url, 'http://x').pathname
         if (!path.startsWith('/dsh-easy-brand/api/config')) return json(res, 404, { error: 'not found' })
-        const rbac = await rbacProbe
-        if (rbac) {
+        // 从 cordis 总线软取身份服务；无 rbac 则不执法（单机自用口径）。
+        const rbac = ctx.get('rbac', false)
+        if (rbac && typeof rbac.userFrom === 'function') {
           const user = rbac.userFrom(req)
           if (!user) return json(res, 401, { error: '未登录' })
           if (!rbac.isAdmin(user)) return json(res, 403, { error: '需要管理员' })
