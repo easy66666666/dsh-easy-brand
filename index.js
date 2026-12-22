@@ -113,8 +113,8 @@ export function apply(ctx) {
       try {
         const path = new URL(req.url, 'http://x').pathname
         if (!path.startsWith('/dsh-easy-brand/api/config')) return json(res, 404, { error: 'not found' })
-        // 从 cordis 总线软取身份服务；无 rbac 则不执法（单机自用口径）。
-        const rbac = ctx.get('rbac', false)
+        // 从 cordis 总线软取身份服务；无 dsh-easy-account 则不执法（单机自用口径）。
+        const rbac = ctx.get('dsh-easy-account', false)
         if (rbac && typeof rbac.userFrom === 'function') {
           const user = rbac.userFrom(req)
           if (!user) return json(res, 401, { error: '未登录' })
