@@ -20,7 +20,7 @@ export const inject = ['webServer']
 // 软探测身份服务：按契约形状校验（有 rbac.userFrom 才算命中），
 // 解析失败=null=不执法（单机自用口径）。
 const rbacProbe = (async () => {
-  for (const n of ['@easy66666666/dsh-easy-account', 'easy-rbac']) {
+  for (const n of ['@easy66666666/dsh-easy-account']) {
     try {
       const m = await import(n)
       if (m && m.rbac && typeof m.rbac.userFrom === 'function') return m.rbac
