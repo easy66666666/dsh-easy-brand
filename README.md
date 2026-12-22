@@ -1,0 +1,79 @@
+# @easy66666666/dsh-easy-brand
+
+dsh 品牌与界面定制插件：把品牌可见面统一为 Easy，并在设置页提供逐项开关与自动化任务空态推荐区定制。配置读写仅限管理员，执法在服务端 API。
+
+- npm：`https://www.npmjs.com/package/@easy66666666/dsh-easy-brand`
+- 仓库：`https://github.com/easy66666666/dsh-easy-brand`
+- cordis 插件 id：`dsh-easy-brand`
+
+## 功能一览
+
+| 品牌面 | 实现方式 |
+|---|---|
+| 模型自我身份（系统提示词人设） | bundle patch：`system-prompt` 设 `includeHarnessIdentity: false` + `personaPrefix` |
+| 侧栏品牌标与品牌名 | client 槽位遮蔽 `sidebar.brand.mark` / `sidebar.brand.name`（`priority: -1`） |
+| 会话首页 hero 品牌标 | client 槽位遮蔽 `conversation.hero.brand.mark` |
+| 浏览器页签标题 | 服务端 `tapIndex` 在 index.html 源头替换 + client `MutationObserver` 持续改写 |
+| 页签图标（favicon） | `webServer.register` exact 路由 `/favicon.svg`、`/favicon-dark.svg` |
+| PWA manifest | exact 路由 `/manifest.webmanifest`，同源图标路径 |
+| 界面品牌文案 | client 全局 DOM 文本观察器就地替换品牌词；消息流、代码、表单控件豁免 |
+| 自动化任务空态推荐区 | 开关式隐藏官方模板，同位置渲染自定义卡片（最多 12 张，点击开新会话并预填） |
+| 首启欢迎弹窗 | bundle patch：`ui-settings-general.welcomeNoticeVersion` 置为官方判定值 |
+
+界面品牌文案观察器只处理可见文本及 `title` / `aria-label` / `aria-description` / `alt` / `placeholder` 属性：
+
+- 小写 `deepseek`（模型 id / provider id / 配置值）大小写敏感，天然不命中；
+- `DeepSeek` 后跟模型名样式后缀（V3/R1/Chat/Coder/API 等）不替换；
+- `[data-conversation-region]`（消息流与输入区）整棵豁免，`code` / `pre` 不碰，表单控件 `value` 不是文本节点；
+- `DeepSeek Harness` 先整体替换为 `Easy`，避免残留 `Easy Harness`；
+- 回调内先 `disconnect`、处理完 `takeRecords()` 再 `observe`，避免循环；
+- hero 标题按官方 CSS module 类名 `[class*=_headline]` / `[class*=_previewBadge]` 锚定放行，替换为产品昵称，徽标保留；官方改版导致锚点失配时自然失效（fail-soft）。
+
+页签标题由 `dsh-client-ui-layout` 在运行期用 `useEffect` 写入 `document.title`，无槽位无配置，因此采用服务端源头替换 + 客户端观察器双层方案：首帧即生效，运行期覆写时仅替换含旧品牌名的部分，不构成循环。
+
+favicon 与 manifest 走 `webServer` 的 exact 路由，分发顺序为 exact 表 → 最长前缀 → fallback，因此可遮蔽前端静态位，无需改动部署层。
+
+## 设置分区与配置
+
+设置页提供「品牌与界面定制」分区（`settings.section`，id `dsh-easy-brand`）：管理员可逐项开关补丁、编辑空态推荐卡片；普通用户打开显示提示页。
+
+- **权限**：`GET/PUT /dsh-easy-brand/api/config`，由身份服务校验管理员身份，非管理员 403；身份服务缺席时按单机自用放行。
+- **存储**：`~/.dsh/dsh-easy-brand/config.json`（`DSH_EASY_BRAND_DIR` 可改目录），写入走临时文件 + 原子替换；文件缺失或损坏时回落缺省配置（全开、推荐区隐藏、无自定义卡片）。
+- **下发**：服务端 `tapIndex` 在 `<head>` 开头内联 `window.__DSH_EASY_BRAND_CONFIG__`（JSON 中的 `<` 转义为 `\u003c`），客户端 bundle 模块加载期同步读取，首帧按开关装配，无异步 fetch 造成的品牌闪念。
+- **生效时机**：服务端型（favicon / manifest 席位随开关注销或重注册、title 替换）保存即生效；客户端型（品牌标与品牌名、hero 标、页签标题观察器、全局品牌文案观察器、推荐区）刷新页面生效。
+- **开关清单**：`sidebarMark`、`sidebarName`、`heroMark`、`tabTitle`、`brandText`、`favicon`、`manifest`。
+- **自定义推荐卡片**：标题必填（≤60 字）、预填内容必填（≤4000 字）、描述 ≤200 字，最多 12 张；点击调用 `ctx.uiWorkspace.startSession(undefined, { prompt, whenDraftExists: 'append' })` 开新会话并预填。生命周期跟随官方锚点 `[data-testid="schedule-recommendations"]`，官方挂载时插入、卸载时移除。
+- **非开关项**：模型自我身份由 `cordis.patch.yml` 静态配置管理，装机即生效，不设设置页开关。
+
+## 模块与 patch 契约
+
+`cordis.patch.yml` 包含三条配置：
+
+- `system-prompt`：关闭宿主身份声明并设置 `personaPrefix`（`{{model}}` 为严格变量，不可删除）；
+- `ui-settings-general`：屏蔽首启欢迎弹窗；
+- `insert`：挂载点为 `id: dsh-easy-brand`、`name: '@easy66666666/dsh-easy-brand'`，其中 `id` 恒等于服务端 `export const name`，`name` 恒等于 `package.json` 的 `name`，服务端与客户端模块都按此说明符解析包。
+
+客户端 `./client` 为 `window.__ModuleLoader__.load(...)` lazy-CJS 格式，`id` 与 `insert.name` 一致。single 类槽位统一以 `priority: -1` 注册，数值最低者渲染，避免与同 priority 注册冲突。
+
+## 运行时契约
+
+以下名称为当前功能在用的路径、目录与槽位，非配置项：
+
+- HTTP：`/dsh-easy-brand/api/config`、`/favicon.svg`、`/favicon-dark.svg`、`/manifest.webmanifest`
+- 数据目录：`~/.dsh/dsh-easy-brand/config.json`（`DSH_EASY_BRAND_DIR`）
+- 客户端插槽：`sidebar.brand.mark`、`sidebar.brand.name`、`conversation.hero.brand.mark`、`easy-settings.tab`、`easy-settings.page`
+- 插件 id：`dsh-easy-brand`；locale 命名空间：`dshEasyBrand`
+
+## 安装
+
+```sh
+npm install @easy66666666/dsh-easy-brand
+```
+
+在 dsh profile 的 `dsh.profile.bundles` 与 `dependencies` 中登记 `@easy66666666/dsh-easy-brand` 后触发配置重载即可生效。
+
+## 测试
+
+```sh
+npm test
+```

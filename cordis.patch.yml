@@ -1,0 +1,22 @@
+# Easy 品牌层：去掉 DeepSeek Harness 的模型侧身份声明，换成 Easy 自我认知。
+# 注意 patch 按行整值替换 config：以后 system-prompt 上加过其他字段的话，
+# 这里要一起保留（当前 bundle 层只设了 personaPrefix）。{{model}} 是严格变量，别删。
+- id: system-prompt
+  name: '@deepseek-ai/dsh-system-prompt'
+  config:
+    includeHarnessIdentity: false
+    personaPrefix: You are Easy, a coding agent powered by the {{model}} model.
+# 屏蔽首次进入的「配置 DeepSeek API」欢迎弹窗：官方 dsh-client-ui-settings-models 的
+# WelcomeNotice 以用户设置 ui-settings-general.welcomeNoticeVersion 是否等于其编译期
+# 常量（当前 2026-09-28.1）判定"已确认"。这里用 patch 把该配置直接置为当前常量值，
+# 弹窗即不再出现。官方升版本号后本行失配、弹窗会再出现一次（fail-soft，点掉即可），
+# 届时同步更新这里的数字。
+- id: ui-settings-general
+  name: '@deepseek-ai/dsh-client-ui-settings-general'
+  config:
+    welcomeNoticeVersion: "2026-09-28.1"
+# 挂载自身模块的行。服务端与客户端模块都按这行的 name 解析包，
+# 所以它必须恒等于 package.json 的 name。
+- insert:
+    - id: dsh-easy-brand
+      name: '@easy66666666/dsh-easy-brand'

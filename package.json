@@ -1,0 +1,58 @@
+{
+  "name": "@easy66666666/dsh-easy-brand",
+  "version": "0.8.3",
+  "description": "Easy 品牌与界面定制插件：统一品牌可见面，设置页逐项开关与自动化任务空态推荐区定制（仅管理员）",
+  "type": "module",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "dsh",
+    "easy",
+    "brand",
+    "ui"
+  ],
+  "author": "easy66",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/easy66666666/dsh-easy-brand.git"
+  },
+  "bugs": {
+    "url": "https://github.com/easy66666666/dsh-easy-brand/issues"
+  },
+  "homepage": "https://github.com/easy66666666/dsh-easy-brand#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "dsh": ">=0.2.0 <0.4.0",
+    "node": ">=22.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}
