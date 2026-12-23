@@ -54,7 +54,7 @@ favicon 与 manifest 走 `webServer` 的 exact 路由，分发顺序为 exact �
 - **生效时机**：服务端型（favicon / manifest 席位随开关注销或重注册、title 替换）保存即生效；客户端型（品牌标与品牌名、hero 标、页签标题观察器、全局品牌文案观察器、推荐区）刷新页面生效。
 - **开关清单**：`sidebarMark`、`sidebarName`、`heroMark`、`tabTitle`、`brandText`、`favicon`、`manifest`。
 - **自定义推荐卡片**：标题必填（≤60 字）、预填内容必填（≤4000 字）、描述 ≤200 字，最多 12 张；点击调用 `ctx.uiWorkspace.startSession(undefined, { prompt, whenDraftExists: 'append' })` 开新会话并预填。生命周期跟随官方锚点 `[data-testid="schedule-recommendations"]`，官方挂载时插入、卸载时移除。
-- **非开关项**：模型自我身份由 `cordis.patch.yml` 静态配置管理，装机即生效，不设设置页开关。
+- **非开关项**：模型自我身份由 `cordis.patch.yml` 静态配置管理，采用品牌中立的通用人设（`You are a coding agent powered by the {{model}} model.`），不随设置页品牌名变化；如需定制，需改部署 patch。
 
 ## 模块与 patch 契约
 
