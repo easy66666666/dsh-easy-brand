@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import { defaults, normalize, TOGGLE_KEYS, CARD_LIMITS } from '../lib/config.js'
 import { iconAsset } from '../index.js'
@@ -139,4 +140,87 @@ test('运行时命名统一为 dsh-easy-brand', () => {
   assert.match(client, /\/dsh-easy-brand\/api\/config/)
   assert.match(client, /id: `dsh-easy-brand`/)
   assert.match(client, /key: `dsh-easy-brand`/)
+})
+
+// 客户端插槽双路接入冒烟：有 account 走 easy-settings.tab/page，无 account 降级到官方 settings.section。
+function loadClientApply() {
+  let factory
+  const require = (name) => {
+    if (name === 'react') return { useState: () => [null, () => {}], useEffect: () => {} }
+    if (name === 'react/jsx-runtime') return { jsx: () => ({}), jsxs: () => ({}) }
+    if (name === '@deepseek-ai/dsh-client-ui-primitives') return {}
+    throw new Error(`unexpected require: ${name}`)
+  }
+  const sandbox = {
+    window: { __ModuleLoader__: { load: (mod) => { factory = mod.factory } } },
+    require, Symbol, Object, Array, String, Number, Math, RegExp, JSON, Error, Promise,
+  }
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'lib', 'client.js'), 'utf8'), sandbox)
+  return factory(require).apply
+}
+
+function mockSlotsCtx(initialDeclared) {
+  const declared = new Set(initialDeclared)
+  const listeners = new Set()
+  const entries = []
+  const fire = () => { for (const fn of [...listeners]) fn() }
+  const slots = {
+    specDynamic(name) { return declared.has(name) ? { kind: 'list' } : undefined },
+    subscribeDeclaration(name, fn) { listeners.add(fn); return () => listeners.delete(fn) },
+    inject(name, cb) {
+      let off = null
+      const sync = () => {
+        if (declared.has(name) && !off) off = cb()
+        else if (!declared.has(name) && off) { off(); off = null }
+      }
+      listeners.add(sync)
+      sync()
+      return () => { listeners.delete(sync); if (off) off() }
+    },
+    register(opts, comp) {
+      const entry = { opts, comp }
+      entries.push(entry)
+      return () => { const i = entries.indexOf(entry); if (i >= 0) entries.splice(i, 1) }
+    },
+  }
+  const ctx = {
+    effect(fn) { return fn() || (() => {}) },
+    locale: { register() {}, bind() { return (k) => k } },
+    slots,
+    uiWorkspace: {},
+  }
+  return {
+    ctx, entries,
+    setDeclared(name, on) { if (on) declared.add(name); else declared.delete(name); fire() },
+  }
+}
+
+test('设置页双路插槽：无 account 降级到官方 settings.section', () => {
+  const apply = loadClientApply()
+  const { ctx, entries, setDeclared } = mockSlotsCtx(['settings.section'])
+
+  apply(ctx)
+  assert.ok(entries.some(e => e.opts.name === 'settings.section' && e.opts.id === 'dsh-easy-brand'))
+  assert.equal(entries.filter(e => e.opts.name === 'easy-settings.tab').length, 0)
+
+  // account 后加载：降级项撤掉，切到 account 设置中心
+  setDeclared('easy-settings.tab', true)
+  setDeclared('easy-settings.page', true)
+  assert.equal(entries.filter(e => e.opts.name === 'settings.section' && e.opts.id === 'dsh-easy-brand').length, 0)
+  assert.ok(entries.some(e => e.opts.name === 'easy-settings.tab' && e.opts.id === 'dsh-easy-brand'))
+  assert.ok(entries.some(e => e.opts.name === 'easy-settings.page' && e.opts.key === 'dsh-easy-brand'))
+
+  // account 卸载：自动回落到官方设置中心
+  setDeclared('easy-settings.tab', false)
+  setDeclared('easy-settings.page', false)
+  assert.ok(entries.some(e => e.opts.name === 'settings.section' && e.opts.id === 'dsh-easy-brand'))
+})
+
+test('有 account 时不注册官方 settings.section 降级项', () => {
+  const apply = loadClientApply()
+  const { ctx, entries } = mockSlotsCtx(['settings.section', 'easy-settings.tab', 'easy-settings.page'])
+  apply(ctx)
+  assert.equal(entries.filter(e => e.opts.name === 'settings.section' && e.opts.id === 'dsh-easy-brand').length, 0)
+  assert.ok(entries.some(e => e.opts.name === 'easy-settings.tab' && e.opts.id === 'dsh-easy-brand'))
+  assert.ok(entries.some(e => e.opts.name === 'easy-settings.page' && e.opts.key === 'dsh-easy-brand'))
 })

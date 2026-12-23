@@ -35,7 +35,9 @@ favicon 与 manifest 走 `webServer` 的 exact 路由，分发顺序为 exact �
 
 ## 设置分区与配置
 
-设置页提供「品牌与界面定制」分区（`settings.section`，id `dsh-easy-brand`）：管理员可编辑品牌身份字段、逐项开关补丁、编辑空态推荐卡片；普通用户打开显示提示页。
+设置页提供「品牌与界面定制」分区：管理员可编辑品牌身份字段、逐项开关补丁、编辑空态推荐卡片；普通用户打开显示提示页。
+
+- **双路插槽（不依赖 account）**：装有 `dsh-easy-account` 时接入它的设置中心（`easy-settings.tab` + `easy-settings.page`）；未安装 account 时自动降级到 DSH 官方设置中心 `settings.section`（id `dsh-easy-brand`、order 60），复用同一套编辑台。两路通过 `subscribeDeclaration('easy-settings.tab')` 互斥切换，兼容任意加载顺序。
 
 - **权限**：`GET/PUT /dsh-easy-brand/api/config`，由身份服务校验管理员身份，非管理员 403；身份服务缺席时按单机自用放行。
 - **存储**：`<DSH_HOME>/dsh-easy-brand/config.json`（无 `DSH_HOME` 时回落 `~/.dsh/dsh-easy-brand/config.json`；`DSH_EASY_BRAND_DIR` 可覆盖），写入走临时文件 + 原子替换；文件缺失或损坏时回落缺省配置（全开、品牌为 Easy、推荐区隐藏、无自定义卡片）。
@@ -73,7 +75,7 @@ favicon 与 manifest 走 `webServer` 的 exact 路由，分发顺序为 exact �
 
 - HTTP：`/dsh-easy-brand/api/config`、`/favicon.svg`、`/favicon-dark.svg`、`/manifest.webmanifest`
 - 数据目录：`~/.dsh/dsh-easy-brand/config.json`（`DSH_EASY_BRAND_DIR`）
-- 客户端插槽：`sidebar.brand.mark`、`sidebar.brand.name`、`conversation.hero.brand.mark`、`easy-settings.tab`、`easy-settings.page`
+- 客户端插槽：`sidebar.brand.mark`、`sidebar.brand.name`、`conversation.hero.brand.mark`、`conversation.hero.frame`、`easy-settings.tab`、`easy-settings.page`、`settings.section`（无 account 时降级）
 - 插件 id：`dsh-easy-brand`；locale 命名空间：`dshEasyBrand`
 
 ## 安装
