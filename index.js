@@ -28,6 +28,14 @@ export function faviconSvg(brand) {
     `<rect class="bg" width="32" height="32" mask="url(#ebr-fav)" fill="${brand.faviconColor}"/></svg>`
 }
 
+// 图标资产：设置过自定义图标就原样分发（data URL 自带 MIME），否则用字母标 SVG。
+export function iconAsset(brand) {
+  const url = brand.iconDataUrl || ''
+  const m = /^data:(image\/[a-z0-9+.-]+);base64,/.exec(url)
+  if (m) return { body: url, contentType: m[1] }
+  return { body: faviconSvg(brand), contentType: 'image/svg+xml' }
+}
+
 // PWA 清单：图标相对路径按清单自身 URL 解析（/manifest.webmanifest → /favicon.svg，
 // 也已被上面的路由遮蔽），全程同源，可安装可离线。安装名来自品牌配置。
 export function manifestJson(brand) {
@@ -39,7 +47,7 @@ export function manifestJson(brand) {
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#ffffff',
-    icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+    icons: [{ src: 'favicon.svg', sizes: 'any', type: iconAsset(brand).contentType, purpose: 'any' }],
   })
 }
 
@@ -65,7 +73,7 @@ function json(res, code, obj) {
   res.end(buf)
 }
 
-function readBody(req, limit = 64 * 1024) {
+function readBody(req, limit = 256 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0
     const chunks = []
@@ -96,9 +104,10 @@ export function apply(ctx) {
     // 图标与 manifest 属公开静态资产：dsh >=0.2.3-alpha 起路由默认准入要求机器票，登录页
     // （未持票客户端）也要取到它们。旧宿主忽略 auth 字段。
     if (cfg.toggles.favicon) {
-      const svg = faviconSvg(cfg.brand)
-      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon.svg', auth: 'anonymous', handler: staticHandler(svg, 'image/svg+xml') }))
-      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon-dark.svg', auth: 'anonymous', handler: staticHandler(svg, 'image/svg+xml') }))
+      const asset = iconAsset(cfg.brand)
+      const handler = staticHandler(asset.body, asset.contentType)
+      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon.svg', auth: 'anonymous', handler }))
+      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon-dark.svg', auth: 'anonymous', handler }))
     }
     if (cfg.toggles.manifest) {
       offs.push(ctx.webServer.register({ kind: 'exact', path: '/manifest.webmanifest', auth: 'anonymous', handler: staticHandler(manifestJson(cfg.brand), 'application/manifest+json') }))

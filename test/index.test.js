@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defaults, normalize, TOGGLE_KEYS, CARD_LIMITS } from '../lib/config.js'
+import { iconAsset } from '../index.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -101,6 +102,27 @@ test('品牌身份字段默认 Easy 且可配置校验', () => {
   assert.equal(bad.brand.markLetter, 'E')
   assert.equal(bad.brand.faviconColor, '#3b82f6')
   assert.equal(bad.brand.faviconDarkColor, '#60a5fa')
+})
+
+test('自定义图标与首页鲸鱼替换开关', () => {
+  const png = 'data:image/png;base64,' + Buffer.from('fake-png').toString('base64')
+  const svg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>').toString('base64')
+  const ok = normalize({ brand: { iconDataUrl: png }, toggles: { heroAnimation: false } })
+  assert.equal(ok.brand.iconDataUrl, png)
+  assert.equal(ok.toggles.heroAnimation, false)
+  assert.deepEqual(iconAsset(ok.brand), { body: png, contentType: 'image/png' })
+
+  const empty = normalize({})
+  assert.equal(empty.brand.iconDataUrl, '')
+  assert.equal(empty.toggles.heroAnimation, true)
+  assert.equal(iconAsset(empty.brand).contentType, 'image/svg+xml')
+  assert.match(iconAsset(empty.brand).body, /^<svg/)
+
+  // SVG 原样分发，脚本/外链实体被拒
+  assert.equal(normalize({ brand: { iconDataUrl: svg } }).brand.iconDataUrl, svg)
+  assert.throws(() => normalize({ brand: { iconDataUrl: 'data:text/html;base64,PHNjcmlwdD4=' } }), /仅支持/)
+  const evil = 'data:image/svg+xml;base64,' + Buffer.from('<svg><script>alert(1)</script></svg>').toString('base64')
+  assert.throws(() => normalize({ brand: { iconDataUrl: evil } }), /不安全/)
 })
 
 test('运行时命名统一为 dsh-easy-brand', () => {
