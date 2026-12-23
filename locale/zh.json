@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Lavender 品牌替换",
-    "description": "把 DeepSeek Harness 的品牌面（模型自我身份、侧栏与首页 hero 品牌位、页签标题与图标、PWA manifest）统一替换为 Lavender；设置页提供逐项开关与自动化任务推荐区内容定制（仅管理员）。"
+    "title": "Easy 品牌替换",
+    "description": "把 DeepSeek Harness 的品牌面（模型自我身份、侧栏与首页 hero 品牌位、页签标题与图标、PWA manifest）默认统一替换为 Easy（可在设置页自定义）；设置页提供逐项开关与自动化任务推荐区内容定制（仅管理员）。"
   }
 }

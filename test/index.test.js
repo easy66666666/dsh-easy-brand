@@ -76,6 +76,33 @@ test('配置缺省与校验', () => {
   assert.equal(round.recommendations.cards[0].prompt, '内容')
 })
 
+test('品牌身份字段默认 Easy 且可配置校验', () => {
+  const d = defaults()
+  assert.equal(d.brand.name, 'Easy')
+  assert.equal(d.brand.markLetter, 'E')
+  assert.equal(d.brand.faviconColor, '#3b82f6')
+  assert.equal(d.brand.faviconDarkColor, '#60a5fa')
+  assert.equal(d.brand.heroNickname, 'easy小可爱')
+
+  const custom = normalize({
+    brand: {
+      name: 'Lavender', markLetter: 'l', faviconColor: '#a78bfa',
+      faviconDarkColor: '#c4b5fd', heroNickname: 'lavender小可爱',
+    },
+  })
+  assert.equal(custom.brand.name, 'Lavender')
+  assert.equal(custom.brand.markLetter, 'L')
+  assert.equal(custom.brand.faviconColor, '#a78bfa')
+  assert.equal(custom.brand.heroNickname, 'lavender小可爱')
+
+  // 非法输入回落默认，不抛错、不污染配置
+  const bad = normalize({ brand: { name: '', markLetter: '?!', faviconColor: 'red', faviconDarkColor: 'javascript:1' } })
+  assert.equal(bad.brand.name, 'Easy')
+  assert.equal(bad.brand.markLetter, 'E')
+  assert.equal(bad.brand.faviconColor, '#3b82f6')
+  assert.equal(bad.brand.faviconDarkColor, '#60a5fa')
+})
+
 test('运行时命名统一为 dsh-easy-brand', () => {
   for (const f of ['index.js', 'lib/client.js', 'lib/config.js', 'README.md', 'cordis.patch.yml']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8')

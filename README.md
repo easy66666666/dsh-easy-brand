@@ -1,6 +1,6 @@
 # @easy66666666/dsh-easy-brand
 
-dsh 品牌与界面定制插件：把品牌可见面统一为 Lavender，并在设置页提供逐项开关与自动化任务空态推荐区定制。配置读写仅限管理员，执法在服务端 API。
+dsh 品牌与界面定制插件：把品牌可见面默认统一为 Easy（可在设置页自定义品牌名、Logo 字母、favicon 颜色与 Hero 昵称），并在设置页提供逐项开关与自动化任务空态推荐区定制。配置读写仅限管理员，执法在服务端 API。
 
 - npm：`https://www.npmjs.com/package/@easy66666666/dsh-easy-brand`
 - 仓库：`https://github.com/easy66666666/dsh-easy-brand`
@@ -25,7 +25,7 @@ dsh 品牌与界面定制插件：把品牌可见面统一为 Lavender，并在�
 - 小写 `deepseek`（模型 id / provider id / 配置值）大小写敏感，天然不命中；
 - `DeepSeek` 后跟模型名样式后缀（V3/R1/Chat/Coder/API 等）不替换；
 - `[data-conversation-region]`（消息流与输入区）整棵豁免，`code` / `pre` 不碰，表单控件 `value` 不是文本节点；
-- `DeepSeek Harness` 先整体替换为 `Lavender`，避免残留 `Lavender Harness`；
+- `DeepSeek Harness` 先整体替换为配置品牌名（默认 `Easy`），避免残留 `Easy Harness`；
 - 回调内先 `disconnect`、处理完 `takeRecords()` 再 `observe`，避免循环；
 - hero 标题按官方 CSS module 类名 `[class*=_headline]` / `[class*=_previewBadge]` 锚定放行，替换为产品昵称，徽标保留；官方改版导致锚点失配时自然失效（fail-soft）。
 
@@ -35,10 +35,21 @@ favicon 与 manifest 走 `webServer` 的 exact 路由，分发顺序为 exact �
 
 ## 设置分区与配置
 
-设置页提供「品牌与界面定制」分区（`settings.section`，id `dsh-easy-brand`）：管理员可逐项开关补丁、编辑空态推荐卡片；普通用户打开显示提示页。
+设置页提供「品牌与界面定制」分区（`settings.section`，id `dsh-easy-brand`）：管理员可编辑品牌身份字段、逐项开关补丁、编辑空态推荐卡片；普通用户打开显示提示页。
 
 - **权限**：`GET/PUT /dsh-easy-brand/api/config`，由身份服务校验管理员身份，非管理员 403；身份服务缺席时按单机自用放行。
-- **存储**：`~/.dsh/dsh-easy-brand/config.json`（`DSH_EASY_BRAND_DIR` 可改目录），写入走临时文件 + 原子替换；文件缺失或损坏时回落缺省配置（全开、推荐区隐藏、无自定义卡片）。
+- **存储**：`<DSH_HOME>/dsh-easy-brand/config.json`（无 `DSH_HOME` 时回落 `~/.dsh/dsh-easy-brand/config.json`；`DSH_EASY_BRAND_DIR` 可覆盖），写入走临时文件 + 原子替换；文件缺失或损坏时回落缺省配置（全开、品牌为 Easy、推荐区隐藏、无自定义卡片）。
+- **品牌身份字段**（`brand`，全部可编辑，默认 Easy）：
+
+  | 字段 | 默认 | 用途 | 校验 |
+  |---|---|---|---|
+  | `name` | `Easy` | 侧栏品牌名、页签标题、PWA 安装名、全局品牌词替换目标 | ≤40 字，非空 |
+  | `markLetter` | `E` | 侧栏/hero 品牌标与 favicon 的镂空字符 | 单个 `A-Z` / `0-9` |
+  | `faviconColor` | `#3b82f6` | favicon 浅色模式底色 | `#RGB` / `#RRGGBB` |
+  | `faviconDarkColor` | `#60a5fa` | favicon 深色模式底色 | `#RGB` / `#RRGGBB` |
+  | `heroNickname` | `easy小可爱` | 会话首页 hero 标题替换文案 | ≤40 字，非空 |
+
+  品牌标与 favicon 用 SVG mask 镂空 `markLetter`，因此任意单字符都生效；服务端 `sync()` 在 PUT 后重注册 favicon/manifest 路由，`tapIndex` 用当前 `brand.name` 换标题，客户端模块加载期同步读取同一份配置。
 - **下发**：服务端 `tapIndex` 在 `<head>` 开头内联 `window.__DSH_EASY_BRAND_CONFIG__`（JSON 中的 `<` 转义为 `\u003c`），客户端 bundle 模块加载期同步读取，首帧按开关装配，无异步 fetch 造成的品牌闪念。
 - **生效时机**：服务端型（favicon / manifest 席位随开关注销或重注册、title 替换）保存即生效；客户端型（品牌标与品牌名、hero 标、页签标题观察器、全局品牌文案观察器、推荐区）刷新页面生效。
 - **开关清单**：`sidebarMark`、`sidebarName`、`heroMark`、`tabTitle`、`brandText`、`favicon`、`manifest`。

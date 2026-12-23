@@ -7,8 +7,8 @@
 //    a. 在 <head> 开头内联 window.__DSH_EASY_BRAND_CONFIG__（当前配置 JSON）——客户端
 //       bundle 模块加载期**同步**读取，逐项开关首帧即生效，无异步 fetch 的品牌闪念；
 //    b. tabTitle 开关开启时把 index.html 的 <title> 与 apple-mobile-web-app-title
-//       换成 Lavender，消灭首帧旧品牌闪念。运行期 React 动态写的 document.title 由
-//       客户端观察器负责（同一开关门控）。
+//       换成配置中的品牌名（默认 Easy），消灭首帧旧品牌闪念。运行期 React 动态写的
+//       document.title 由客户端观察器负责（同一开关门控）。
 // 3) 配置读写 API：GET/PUT /dsh-easy-brand/api/config，仅管理员（身份服务校验；
 //    身份服务缺席=单机自用，放行）。执法在服务端，UI 只是体验。
 // 模型自我身份替换在 cordis.patch.yml（system-prompt 行），是部署配置，不在本台。
@@ -17,25 +17,35 @@ import { load, save, normalize, TOGGLE_KEYS, TOGGLE_LABELS, CARD_LIMITS } from '
 export const name = 'dsh-easy-brand'
 export const inject = ['webServer']
 
-// Lavender 品牌标（favicon 用，静态资产允许固定色；内置媒体查询跟随系统深浅色）。
-export const FAVICON_SVG =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
-  `<style>@media (prefers-color-scheme: dark){.bg{fill:#c4b5fd}}</style>` +
-  `<path class="bg" d="M8 0h16a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z" fill="#a78bfa"/>` +
-  `<path d="M10 9h3.2v11H22V23H10Z" fill="#fff"/></svg>`
+// 品牌标（favicon 用，静态资产允许固定色；内置媒体查询跟随系统深浅色）。
+// 字母与双色均来自配置（默认 E / #3b82f6 / #60a5fa），用 SVG mask 镂空以支持任意单字符；
+// markLetter 已由 normalize 限定为单个 A-Z / 0-9，无需额外转义。
+export function faviconSvg(brand) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+    `<style>@media (prefers-color-scheme: dark){.bg{fill:${brand.faviconDarkColor}}}</style>` +
+    `<mask id="ebr-fav"><rect width="32" height="32" rx="8" fill="#fff"/>` +
+    `<text x="16" y="23" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="18" font-weight="700" fill="#000">${brand.markLetter}</text></mask>` +
+    `<rect class="bg" width="32" height="32" mask="url(#ebr-fav)" fill="${brand.faviconColor}"/></svg>`
+}
 
 // PWA 清单：图标相对路径按清单自身 URL 解析（/manifest.webmanifest → /favicon.svg，
-// 也已被上面的路由遮蔽），全程同源，可安装可离线。
-export const MANIFEST_JSON = JSON.stringify({
-  name: 'Lavender',
-  short_name: 'Lavender',
-  start_url: './',
-  scope: './',
-  display: 'standalone',
-  background_color: '#ffffff',
-  theme_color: '#ffffff',
-  icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
-})
+// 也已被上面的路由遮蔽），全程同源，可安装可离线。安装名来自品牌配置。
+export function manifestJson(brand) {
+  return JSON.stringify({
+    name: brand.name,
+    short_name: brand.name,
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
+    icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+  })
+}
+
+function htmlEscape(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+}
 
 function staticHandler(body, contentType) {
   const buf = Buffer.from(body)
@@ -86,11 +96,12 @@ export function apply(ctx) {
     // 图标与 manifest 属公开静态资产：dsh >=0.2.3-alpha 起路由默认准入要求机器票，登录页
     // （未持票客户端）也要取到它们。旧宿主忽略 auth 字段。
     if (cfg.toggles.favicon) {
-      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon.svg', auth: 'anonymous', handler: staticHandler(FAVICON_SVG, 'image/svg+xml') }))
-      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon-dark.svg', auth: 'anonymous', handler: staticHandler(FAVICON_SVG, 'image/svg+xml') }))
+      const svg = faviconSvg(cfg.brand)
+      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon.svg', auth: 'anonymous', handler: staticHandler(svg, 'image/svg+xml') }))
+      offs.push(ctx.webServer.register({ kind: 'exact', path: '/favicon-dark.svg', auth: 'anonymous', handler: staticHandler(svg, 'image/svg+xml') }))
     }
     if (cfg.toggles.manifest) {
-      offs.push(ctx.webServer.register({ kind: 'exact', path: '/manifest.webmanifest', auth: 'anonymous', handler: staticHandler(MANIFEST_JSON, 'application/manifest+json') }))
+      offs.push(ctx.webServer.register({ kind: 'exact', path: '/manifest.webmanifest', auth: 'anonymous', handler: staticHandler(manifestJson(cfg.brand), 'application/manifest+json') }))
     }
   }
 
@@ -98,9 +109,12 @@ export function apply(ctx) {
 
   ctx.effect(() => ctx.webServer.tapIndex(html => {
     let out = /<head>/i.test(html) ? html.replace(/<head>/i, `<head>` + inlineScript(cfg)) : inlineScript(cfg) + html
-    if (cfg.toggles.tabTitle) out = out
-      .replace(/<title>[^<]*<\/title>/, '<title>Lavender</title>')
-      .replace('content="DSH"', 'content="Lavender"')
+    if (cfg.toggles.tabTitle) {
+      const name = htmlEscape(cfg.brand.name)
+      out = out
+        .replace(/<title>[^<]*<\/title>/, `<title>${name}</title>`)
+        .replace('content="DSH"', `content="${name}"`)
+    }
     return out
   }))
 
