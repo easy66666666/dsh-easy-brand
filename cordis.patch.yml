@@ -1,11 +1,11 @@
-# Easy 品牌层：去掉 DeepSeek Harness 的模型侧身份声明，换成 Easy 自我认知。
+# Lavender 品牌层：去掉 DeepSeek Harness 的模型侧身份声明，换成 Lavender 自我认知。
 # 注意 patch 按行整值替换 config：以后 system-prompt 上加过其他字段的话，
 # 这里要一起保留（当前 bundle 层只设了 personaPrefix）。{{model}} 是严格变量，别删。
 - id: system-prompt
   name: '@deepseek-ai/dsh-system-prompt'
   config:
     includeHarnessIdentity: false
-    personaPrefix: You are Easy, a coding agent powered by the {{model}} model.
+    personaPrefix: You are Lavender, a coding agent powered by the {{model}} model.
 # 屏蔽首次进入的「配置 DeepSeek API」欢迎弹窗：官方 dsh-client-ui-settings-models 的
 # WelcomeNotice 以用户设置 ui-settings-general.welcomeNoticeVersion 是否等于其编译期
 # 常量（当前 2026-09-28.1）判定"已确认"。这里用 patch 把该配置直接置为当前常量值，

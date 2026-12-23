@@ -1,6 +1,6 @@
 # @easy66666666/dsh-easy-brand
 
-dsh 品牌与界面定制插件：把品牌可见面统一为 Easy，并在设置页提供逐项开关与自动化任务空态推荐区定制。配置读写仅限管理员，执法在服务端 API。
+dsh 品牌与界面定制插件：把品牌可见面统一为 Lavender，并在设置页提供逐项开关与自动化任务空态推荐区定制。配置读写仅限管理员，执法在服务端 API。
 
 - npm：`https://www.npmjs.com/package/@easy66666666/dsh-easy-brand`
 - 仓库：`https://github.com/easy66666666/dsh-easy-brand`
@@ -25,7 +25,7 @@ dsh 品牌与界面定制插件：把品牌可见面统一为 Easy，并在设�
 - 小写 `deepseek`（模型 id / provider id / 配置值）大小写敏感，天然不命中；
 - `DeepSeek` 后跟模型名样式后缀（V3/R1/Chat/Coder/API 等）不替换；
 - `[data-conversation-region]`（消息流与输入区）整棵豁免，`code` / `pre` 不碰，表单控件 `value` 不是文本节点；
-- `DeepSeek Harness` 先整体替换为 `Easy`，避免残留 `Easy Harness`；
+- `DeepSeek Harness` 先整体替换为 `Lavender`，避免残留 `Lavender Harness`；
 - 回调内先 `disconnect`、处理完 `takeRecords()` 再 `observe`，避免循环；
 - hero 标题按官方 CSS module 类名 `[class*=_headline]` / `[class*=_previewBadge]` 锚定放行，替换为产品昵称，徽标保留；官方改版导致锚点失配时自然失效（fail-soft）。
 

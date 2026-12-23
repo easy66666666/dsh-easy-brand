@@ -7,7 +7,7 @@
 //    a. 在 <head> 开头内联 window.__DSH_EASY_BRAND_CONFIG__（当前配置 JSON）——客户端
 //       bundle 模块加载期**同步**读取，逐项开关首帧即生效，无异步 fetch 的品牌闪念；
 //    b. tabTitle 开关开启时把 index.html 的 <title> 与 apple-mobile-web-app-title
-//       换成 Easy，消灭首帧旧品牌闪念。运行期 React 动态写的 document.title 由
+//       换成 Lavender，消灭首帧旧品牌闪念。运行期 React 动态写的 document.title 由
 //       客户端观察器负责（同一开关门控）。
 // 3) 配置读写 API：GET/PUT /dsh-easy-brand/api/config，仅管理员（身份服务校验；
 //    身份服务缺席=单机自用，放行）。执法在服务端，UI 只是体验。
@@ -17,18 +17,18 @@ import { load, save, normalize, TOGGLE_KEYS, TOGGLE_LABELS, CARD_LIMITS } from '
 export const name = 'dsh-easy-brand'
 export const inject = ['webServer']
 
-// Easy 品牌标（favicon 用，静态资产允许固定色；内置媒体查询跟随系统深浅色）。
+// Lavender 品牌标（favicon 用，静态资产允许固定色；内置媒体查询跟随系统深浅色）。
 export const FAVICON_SVG =
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
-  `<style>@media (prefers-color-scheme: dark){.bg{fill:#60a5fa}}</style>` +
-  `<path class="bg" d="M8 0h16a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z" fill="#3b82f6"/>` +
-  `<path d="M10 9h12v3.2h-8.8v2.2H20v3.2h-6.8v2.2H22V23H10Z" fill="#fff"/></svg>`
+  `<style>@media (prefers-color-scheme: dark){.bg{fill:#c4b5fd}}</style>` +
+  `<path class="bg" d="M8 0h16a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z" fill="#a78bfa"/>` +
+  `<path d="M10 9h3.2v11H22V23H10Z" fill="#fff"/></svg>`
 
 // PWA 清单：图标相对路径按清单自身 URL 解析（/manifest.webmanifest → /favicon.svg，
 // 也已被上面的路由遮蔽），全程同源，可安装可离线。
 export const MANIFEST_JSON = JSON.stringify({
-  name: 'Easy',
-  short_name: 'Easy',
+  name: 'Lavender',
+  short_name: 'Lavender',
   start_url: './',
   scope: './',
   display: 'standalone',
@@ -99,8 +99,8 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.tapIndex(html => {
     let out = /<head>/i.test(html) ? html.replace(/<head>/i, `<head>` + inlineScript(cfg)) : inlineScript(cfg) + html
     if (cfg.toggles.tabTitle) out = out
-      .replace(/<title>[^<]*<\/title>/, '<title>Easy</title>')
-      .replace('content="DSH"', 'content="Easy"')
+      .replace(/<title>[^<]*<\/title>/, '<title>Lavender</title>')
+      .replace('content="DSH"', 'content="Lavender"')
     return out
   }))
 
