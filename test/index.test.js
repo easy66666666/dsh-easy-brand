@@ -224,3 +224,93 @@ test('有 account 时不注册官方 settings.section 降级项', () => {
   assert.ok(entries.some(e => e.opts.name === 'easy-settings.tab' && e.opts.id === 'dsh-easy-brand'))
   assert.ok(entries.some(e => e.opts.name === 'easy-settings.page' && e.opts.key === 'dsh-easy-brand'))
 })
+
+// 保存配置后动态重写 style 标签 + 提示重载：模拟 React hooks / DOM / fetch 走完一次「清除图标 → 保存」。
+function walk(node, fn) {
+  if (!node || typeof node !== 'object') return
+  fn(node)
+  const kids = node.props && node.props.children
+  if (Array.isArray(kids)) kids.forEach(k => walk(k, fn))
+  else if (kids) walk(kids, fn)
+}
+
+test('保存后即时更新 style 标签并提示重载', async () => {
+  const png = 'data:image/png;base64,' + Buffer.from('fake-png').toString('base64')
+  let serverCfg = normalize({ brand: { iconDataUrl: png } })
+  let factory
+  const states = []
+  let cursor = 0
+  let effectRan = false
+  let reloads = 0
+  const styleTags = []
+  const document = {
+    head: { appendChild(el) { styleTags.push(el) } },
+    createElement() {
+      return {
+        textContent: '', attrs: {},
+        setAttribute(k, v) { this.attrs[k] = v },
+      }
+    },
+    querySelector(sel) {
+      return sel === 'style[data-plugin-css="dsh-easy-brand/ui.css"]' ? (styleTags[0] || null) : null
+    },
+  }
+  const window = {
+    __ModuleLoader__: { load: (mod) => { factory = mod.factory } },
+    location: { reload() { reloads++ } },
+  }
+  const element = (type, props) => ({ type, props })
+  const require = (name) => {
+    if (name === 'react') return {
+      useState(init) { const i = cursor++; if (!(i in states)) states[i] = init; return [states[i], v => { states[i] = typeof v === 'function' ? v(states[i]) : v }] },
+      useEffect(fn, deps) { if (!deps || deps.length || effectRan) return; effectRan = true; fn() },
+    }
+    if (name === 'react/jsx-runtime') return { jsx: element, jsxs: element }
+    if (name === '@deepseek-ai/dsh-client-ui-primitives') return new Proxy({}, { get: (_, k) => String(k) })
+    throw new Error(`unexpected require: ${name}`)
+  }
+  const fetch = async (url, opts) => {
+    assert.equal(url, '/dsh-easy-brand/api/config')
+    if (opts && opts.method === 'PUT') serverCfg = JSON.parse(opts.body)
+    return { ok: true, json: async () => serverCfg }
+  }
+  window.__DSH_EASY_BRAND_CONFIG__ = serverCfg
+  const mod = { exports: {} }
+  new Function('window', 'document', 'fetch', 'require', 'module', 'exports',
+    fs.readFileSync(path.join(root, 'lib', 'client.js'), 'utf8'))(
+    window, document, fetch, require, mod, mod.exports)
+  const client = factory(require)
+  assert.equal(styleTags.length, 1)
+  assert.match(styleTags[0].textContent, /\[data-home-whale\]\{display:none!important\}/)
+
+  const { ctx, entries } = mockSlotsCtx(['settings.section'])
+  client.apply(ctx)
+  const section = entries.find(e => e.opts.name === 'settings.section' && e.opts.id === 'dsh-easy-brand')
+  const render = () => { cursor = 0; return section.comp() }
+  const tick = () => new Promise(r => setImmediate(r))
+  render() // 首次渲染触发 useEffect → apiGet()
+  await tick()
+  let tree = render()
+  let clearBtn, saveBtn
+  walk(tree, n => {
+    if (n.props && n.props.children === 'bIconClear') clearBtn = n
+    if (n.props && n.props.children === 'save') saveBtn = n
+  })
+  assert.ok(clearBtn && saveBtn)
+  clearBtn.props.onClick()
+  await tick()
+  tree = render()
+  walk(tree, n => { if (n.props && n.props.children === 'save') saveBtn = n })
+  await saveBtn.props.onClick()
+  await tick()
+  // 样式即时撤销隐藏官方鲸鱼，并隐去当前页残留的自定义图标
+  assert.doesNotMatch(styleTags[0].textContent, /\[data-home-whale\]\{display:none!important\}/)
+  assert.match(styleTags[0].textContent, /\.ebr-hero-icon\{display:none!important\}/)
+  assert.equal(window.__DSH_EASY_BRAND_CONFIG__.brand.iconDataUrl, '')
+  tree = render()
+  let reloadBtn
+  walk(tree, n => { if (n.props && n.props.children === 'reload') reloadBtn = n })
+  assert.ok(reloadBtn)
+  reloadBtn.props.onClick()
+  assert.equal(reloads, 1)
+})

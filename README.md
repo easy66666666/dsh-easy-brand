@@ -54,7 +54,7 @@ favicon 与 manifest 走 `webServer` 的 exact 路由，分发顺序为 exact �
 
   品牌标与 favicon 用 SVG mask 镂空 `markLetter`，因此任意单字符都生效；颜色通过 `--ebr-mark-color` 与系统深浅色联动，不再只改 favicon。设置自定义图标后，客户端以 `<img src>` 渲染（不内联 SVG 进 DOM），服务端 `/favicon.svg` 按图标自身 MIME 分发，manifest 图标同步更新。服务端 `sync()` 在 PUT 后重注册 favicon/manifest 路由，`tapIndex` 用当前 `brand.name` 换标题，客户端模块加载期同步读取同一份配置。
 - **下发**：服务端 `tapIndex` 在 `<head>` 开头内联 `window.__DSH_EASY_BRAND_CONFIG__`（JSON 中的 `<` 转义为 `\u003c`），客户端 bundle 模块加载期同步读取，首帧按开关装配，无异步 fetch 造成的品牌闪念。
-- **生效时机**：服务端型（favicon / manifest 席位随开关注销或重注册、title 替换）保存即生效；客户端型（品牌标与品牌名、hero 标、页签标题观察器、全局品牌文案观察器、推荐区）刷新页面生效。
+- **生效时机**：服务端型（favicon / manifest 席位随开关注销或重注册、title 替换）保存即生效；CSS 型（品牌色 `--ebr-mark-color`、官方鲸鱼显隐、官方推荐区隐藏）保存后由 `syncStyle()` 动态重写 `style[data-plugin-css="dsh-easy-brand/ui.css"]` 与内联配置即时生效；槽位/文案型（品牌标与品牌名、hero 标、页签标题观察器、全局品牌文案观察器、自定义图标动画）刷新页面生效，保存成功提示旁提供「立即刷新」按钮。
 - **开关清单**：`sidebarMark`、`sidebarName`、`heroMark`、`heroAnimation`（上传自定义图标后，用该图标的浮动动画替换官方 `conversation.hero.frame` 里的像素鲸鱼；关闭则保留官方鲸鱼）、`tabTitle`、`brandText`、`favicon`、`manifest`。
 - **自定义推荐卡片**：标题必填（≤60 字）、预填内容必填（≤4000 字）、描述 ≤200 字，最多 12 张；点击调用 `ctx.uiWorkspace.startSession(undefined, { prompt, whenDraftExists: 'append' })` 开新会话并预填。生命周期跟随官方锚点 `[data-testid="schedule-recommendations"]`，官方挂载时插入、卸载时移除。
 - **非开关项**：模型自我身份由 `cordis.patch.yml` 静态配置管理，采用品牌中立的通用人设（`You are a coding agent powered by the {{model}} model.`），不随设置页品牌名变化；如需定制，需改部署 patch。
